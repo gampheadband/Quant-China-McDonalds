@@ -2,24 +2,32 @@ const el=id=>document.getElementById(id);
 const number=x=>Math.round(x).toLocaleString('en-US');
 const money=x=>'¥'+(x/1e6).toFixed(2)+'m';
 const policyNames=['Before','Model'];
+const choices={growth:[-25,0,25,50,100],fee:[100000,250000,500000]};
+const demandLabels=['25% less','Same as today','25% more','50% more','Twice as much'];
+const setting=id=>choices[id][Number(el(id).value)];
 const views=[
   {growth:0,fee:100000},
   {growth:0,fee:500000},
   {growth:100,fee:100000}
 ];
 function currentView(){
-  return views.findIndex(view=>Object.entries(view).every(([id,value])=>Number(el(id).value)===value));
+  return views.findIndex(view=>Object.entries(view).every(([id,value])=>setting(id)===value));
 }
 function changeView(step){
   const current=currentView();
   const start=current<0 && step<0 ? 0 : current;
   const next=(start+step+views.length)%views.length;
-  for(const [id,value] of Object.entries(views[next])) el(id).value=String(value);
+  for(const [id,value] of Object.entries(views[next])) el(id).value=String(choices[id].indexOf(value));
   el('policy').value='1';
   render();
 }
 function render(){
-  const d=Network.makeCase(+el('growth').value,+el('fee').value);
+  for(const id of ['growth','fee']) {
+    const label=id==='growth'?demandLabels[el(id).value]:'¥'+number(setting(id));
+    el(id+'Label').textContent=label;
+    el(id).setAttribute('aria-valuetext',label);
+  }
+  const d=Network.makeCase(setting('growth'),setting('fee'));
   const plans=[Network.baseline(d),Network.solve(d)];
   const [base]=plans;
   const index=Number(el('policy').value),v=plans[index],name=policyNames[index];
@@ -49,7 +57,7 @@ function render(){
   };
   el('map').innerHTML='<image href="east-china.svg" x="-24" y="-26" width="805" height="550"/>'+v.open.map(j=>line(d.plant,d.sites[j],col[j],true)).join('')+d.cities.map((c,i)=>line(c,d.sites[v.assignment[i]],col[v.assignment[i]],false)).join('')+d.sites.map((p,j)=>'<rect x="'+(p.x-8)+'" y="'+(p.y-8)+'" width="16" height="16" stroke="'+col[j]+'" stroke-width="3" fill="'+(v.open.includes(j)?col[j]:'white')+'"/>'+label(p,0)).join('')+d.cities.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="5.5" fill="#233f32"/>'+label(p,3)).join('')+'<path d="M'+d.plant.x+' '+(d.plant.y-10)+'l10 18h-20z" fill="#d59a2e"/>'+label(d.plant,4);
  }
-for(const id of ['growth','fee']) el(id).onchange=()=>{el('policy').value='1'; render();};
+for(const id of ['growth','fee']) el(id).oninput=()=>{el('policy').value='1'; render();};
 el('policy').onchange=render;
 el('prev').onclick=()=>changeView(-1);
 el('next').onclick=()=>changeView(1);
